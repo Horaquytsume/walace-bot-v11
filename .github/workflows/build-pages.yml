@@ -1,0 +1,73 @@
+name: Build e publicar Walace Bot v11
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Montar index.html (base isolada + modelo 3D ciborgue)
+        run: |
+          set -e
+          curl -sL -o isolada.html "https://horaquytsume.github.io/walace-bot-previa-isolada/"
+          curl -sL -o ciborgue.html "https://horaquytsume.github.io/walace-bot-ciborgue-previa/"
+          python3 - <<'PY'
+          iso=open('isolada.html',encoding='utf-8').read()
+          cib=open('ciborgue.html',encoding='utf-8').read()
+          css_start=cib.index('/* Pr\u00e9via isolada do modelo GLB')
+          css_end=cib.index('</style>',css_start)
+          css=cib[css_start:css_end]
+          h_start=cib.index('<!-- A configura')
+          h_end=cib.index('</head>',h_start)
+          head=cib[h_start:h_end]
+          g_start=cib.index('<div class="glb-layer"')
+          g_end=cib.index('</div>',g_start)+6
+          glb=cib[g_start:g_end]
+          i=iso.index('</style>'); iso=iso[:i]+css+iso[i:]
+          i=iso.index('</head>'); iso=iso[:i]+head+iso[i:]
+          i=iso.index('<div class="avatar-inner">')+len('<div class="avatar-inner">')
+          iso=iso[:i]+'\n    '+glb+iso[i:]
+          iso=iso.replace("{url:'./walace-cyborg-public.part-1.glb'","{url:'https://horaquytsume.github.io/walace-bot-ciborgue-previa/walace-cyborg-public.part-1.glb'")
+          iso=iso.replace("{url:'./walace-cyborg-public.part-2.glb'","{url:'https://horaquytsume.github.io/walace-bot-ciborgue-previa/walace-cyborg-public.part-2.glb'")
+          open('index.html','w',encoding='utf-8').write(iso)
+          print('index.html', len(iso))
+          PY
+
+      - name: Publicar na branch gh-pages
+        run: |
+          set -e
+          mkdir -p site
+          cp index.html site/index.html
+          cat > site/README.md <<'EOF'
+          # Walace Bot v11
+
+          Versao mais completa: base da previa isolada (trilha de aprendizado, revisao, streak, backup e protecao entre abas) + modelo 3D ciborgue.
+          EOF
+          cd site
+          git init -b gh-pages
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "deploy: walace-bot-v11"
+          git push --force "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" gh-pages
+
+      - name: Ativar GitHub Pages (se ainda nao estiver ativo)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          code=$(curl -s -o /dev/null -w "%{http_code}" -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/${{ github.repository }}/pages")
+          if [ "$code" != "200" ]; then
+            curl -s -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+              "https://api.github.com/repos/${{ github.repository }}/pages" \
+              -d '{"source":{"branch":"gh-pages","path":"/"}}'
+          fi
