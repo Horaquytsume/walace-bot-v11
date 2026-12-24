@@ -22,7 +22,7 @@ jobs:
           curl -sL -o pacote.zip "https://imserver.teamily.ai/im_api/object/6208854370633497/msg_file_179809504289700000054_0/walace-bot-v11-melhorado.zip"
           mkdir -p site
           unzip -o -q pacote.zip -d site
-          rm -f site/README.md
+          rm -rf site/.github site/README.md
           python3 - <<'PY'
           p='site/index.html'
           s=open(p,encoding='utf-8').read()
