@@ -16,25 +16,36 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Baixar pacote melhorado e montar o site
+      - name: Preparar arquivos do site
         run: |
           set -e
-          curl -sL -o pacote.zip "https://imserver.teamily.ai/im_api/object/6208854370633497/msg_file_179809504289700000054_0/walace-bot-v11-melhorado.zip"
-          mkdir -p site
-          unzip -o -q pacote.zip -d site
-          rm -rf site/.github site/README.md
-          python3 - <<'PY'
-          p='site/index.html'
-          s=open(p,encoding='utf-8').read()
-          s=s.replace('<title>Walace Bot v10 \u2014 Professor de Ingl\u00eas Interativo</title>','<title>Walace Bot v11 \u2014 Professor de Ingl\u00eas Interativo</title>')
-          open(p,'w',encoding='utf-8').write(s)
-          print('index.html', len(s))
-          PY
-          ls -la site
+          if [ ! -f index.html ] || [ ! -f walace.glb ]; then
+            curl -sL -o pacote.zip "https://imserver.teamily.ai/im_api/object/6208854370633497/msg_file_179809504289700000054_0/walace-bot-v11-melhorado.zip"
+            unzip -o -q pacote.zip -d pacote
+            cp pacote/index.html pacote/walace.glb .
+            [ -f pacote/README.md ] && cp pacote/README.md README.md
+            rm -rf pacote pacote.zip
+          fi
+          ls -la index.html walace.glb
+
+      - name: Commitar arquivos do site no main
+        run: |
+          set -e
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.html walace.glb README.md
+          if ! git diff --cached --quiet; then
+            git commit -m "feat: atualizar com walace-bot-v11-melhorado.zip"
+            git push origin HEAD:main
+          else
+            echo "Nada a commitar no main"
+          fi
 
       - name: Publicar na branch gh-pages
         run: |
           set -e
+          mkdir -p site
+          cp index.html walace.glb site/
           cat > site/README.md <<'EOF'
           # Walace Bot v11
 
