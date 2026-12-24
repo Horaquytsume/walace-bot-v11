@@ -16,38 +16,25 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Montar index.html (base isolada + modelo 3D ciborgue)
+      - name: Baixar pacote melhorado e montar o site
         run: |
           set -e
-          curl -sL -o isolada.html "https://horaquytsume.github.io/walace-bot-previa-isolada/"
-          curl -sL -o ciborgue.html "https://horaquytsume.github.io/walace-bot-ciborgue-previa/"
+          curl -sL -o pacote.zip "https://imserver.teamily.ai/im_api/object/6208854370633497/msg_file_179809504289700000054_0/walace-bot-v11-melhorado.zip"
+          mkdir -p site
+          unzip -o -q pacote.zip -d site
+          rm -f site/README.md
           python3 - <<'PY'
-          iso=open('isolada.html',encoding='utf-8').read()
-          cib=open('ciborgue.html',encoding='utf-8').read()
-          css_start=cib.index('/* Pr\u00e9via isolada do modelo GLB')
-          css_end=cib.index('</style>',css_start)
-          css=cib[css_start:css_end]
-          h_start=cib.index('<!-- A configura')
-          h_end=cib.index('</head>',h_start)
-          head=cib[h_start:h_end]
-          g_start=cib.index('<div class="glb-layer"')
-          g_end=cib.index('</div>',g_start)+6
-          glb=cib[g_start:g_end]
-          i=iso.index('</style>'); iso=iso[:i]+css+iso[i:]
-          i=iso.index('</head>'); iso=iso[:i]+head+iso[i:]
-          i=iso.index('<div class="avatar-inner">')+len('<div class="avatar-inner">')
-          iso=iso[:i]+'\n    '+glb+iso[i:]
-          iso=iso.replace("{url:'./walace-cyborg-public.part-1.glb'","{url:'https://horaquytsume.github.io/walace-bot-ciborgue-previa/walace-cyborg-public.part-1.glb'")
-          iso=iso.replace("{url:'./walace-cyborg-public.part-2.glb'","{url:'https://horaquytsume.github.io/walace-bot-ciborgue-previa/walace-cyborg-public.part-2.glb'")
-          open('index.html','w',encoding='utf-8').write(iso)
-          print('index.html', len(iso))
+          p='site/index.html'
+          s=open(p,encoding='utf-8').read()
+          s=s.replace('<title>Walace Bot v10 \u2014 Professor de Ingl\u00eas Interativo</title>','<title>Walace Bot v11 \u2014 Professor de Ingl\u00eas Interativo</title>')
+          open(p,'w',encoding='utf-8').write(s)
+          print('index.html', len(s))
           PY
+          ls -la site
 
       - name: Publicar na branch gh-pages
         run: |
           set -e
-          mkdir -p site
-          cp index.html site/index.html
           cat > site/README.md <<'EOF'
           # Walace Bot v11
 
@@ -58,7 +45,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
-          git commit -m "deploy: walace-bot-v11"
+          git commit -m "deploy: walace-bot-v11 (melhorado)"
           git push --force "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" gh-pages
 
       - name: Ativar GitHub Pages (se ainda nao estiver ativo)
