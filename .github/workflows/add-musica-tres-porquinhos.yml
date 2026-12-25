@@ -1,0 +1,74 @@
+name: Adicionar musica Os Tres Porquinhos e publicar
+
+on:
+  push:
+    paths:
+      - '.github/workflows/add-musica-tres-porquinhos.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+jobs:
+  add:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Baixar a musica para assets/
+        run: |
+          set -e
+          mkdir -p assets
+          curl -sL -o assets/home_built_of_bricks.mp3 "https://imserver.teamily.ai/im_api/object/1264846607686240/msg_file_1798182990206459594902/home_built_of_bricks.mp3"
+          ls -la assets/home_built_of_bricks.mp3
+          file assets/home_built_of_bricks.mp3
+
+      - name: Adicionar a musica na lista MUSICAS
+        run: |
+          python3 - <<'PY'
+          p='index.html'
+          s=open(p,encoding='utf-8').read()
+          if 'home_built_of_bricks.mp3' in s:
+              print('ja esta na lista')
+          else:
+              old=' {nome:"Aprendendo o ABC",arquivo:"assets/catch_the_rhythm_high.mp3"}\n];'
+              new=' {nome:"Aprendendo o ABC",arquivo:"assets/catch_the_rhythm_high.mp3"},\n {nome:"Os Tr\u00eas Porquinhos",arquivo:"assets/home_built_of_bricks.mp3"}\n];'
+              assert s.count(old)==1, s.count(old)
+              s=s.replace(old,new)
+              open(p,'w',encoding='utf-8').write(s)
+              print('adicionada')
+          PY
+
+      - name: Commitar no main
+        run: |
+          set -e
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.html assets/home_built_of_bricks.mp3
+          if ! git diff --cached --quiet; then
+            git commit -m "feat: adicionar musica Os Tres Porquinhos na lista MUSICAS"
+            git push origin HEAD:main
+          else
+            echo "Nada a commitar"
+          fi
+
+      - name: Publicar na branch gh-pages
+        run: |
+          set -e
+          mkdir -p site
+          cp index.html walace.glb site/
+          if [ -d assets ]; then cp -r assets site/; fi
+          cat > site/README.md <<'EOR'
+          # Walace Bot v11
+
+          Versao mais completa: base da previa isolada (trilha de aprendizado, revisao, streak, backup e protecao entre abas) + modelo 3D ciborgue.
+          EOR
+          cd site
+          git init -b gh-pages
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "deploy: walace-bot-v11 com Os Tres Porquinhos"
+          git push --force "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" gh-pages
