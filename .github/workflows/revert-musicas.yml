@@ -15,6 +15,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Aplicar patch no index.html
         run: python3 scripts/patch_revert_musicas.py
@@ -27,7 +29,12 @@ jobs:
           git add index.html
           if ! git diff --cached --quiet; then
             git commit -m "fix: botao de musicas sem nome e sem proxima faixa"
-            git push origin HEAD:main
+            for i in 1 2 3 4 5; do
+              git pull --rebase origin main || true
+              if git push origin HEAD:main; then exit 0; fi
+              sleep 5
+            done
+            exit 1
           else
             echo "Nada a commitar"
           fi
