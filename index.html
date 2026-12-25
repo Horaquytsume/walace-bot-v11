@@ -2976,14 +2976,7 @@ function closeCalm(){
  talk("Bem-vindo(a) de volta. Continuamos quando você quiser.");
  if(lastFocus&&lastFocus.focus)lastFocus.focus();
 }
-$("#bCalm").onclick=function(){
- togglePanel(false);setTab("lessons");
- var saved=readResume();
- if(saved){resumeLesson(saved);return}
- var nextIndex=LESSONS.findIndex(function(lesson){return !doneLessons[lesson.t]});
- if(nextIndex<0){talk("Todas as lições já foram concluídas. Muito bem!");return}
- start(nextIndex);
-};
+$("#bCalm").onclick=openCalm;
 $("#bBack").onclick=closeCalm;
 
 document.addEventListener("keydown",function(e){
