@@ -1,0 +1,89 @@
+name: Alternar faixa ao clicar no botao de musicas
+
+on:
+  push:
+    paths:
+      - '.github/workflows/alternar-faixa.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Ajustar clique do botao de musicas
+        run: |
+          python3 - <<'PY'
+          p='index.html'
+          s=open(p,encoding='utf-8').read()
+
+          old_click = '''$("#tMusic").onclick=function(){
+           try{
+            var m=musicaAudio();if(!m)return;
+            if(m.paused){m.volume=0.8;m.play().catch(function(){});heard("sfx")}
+            else{m.pause()}
+           }catch(e){}
+          };'''
+
+          new_click = '''$("#tMusic").onclick=function(){
+           try{
+            if(musicaEl){try{musicaEl.pause()}catch(e){}}
+            musicaIdx=(musicaIdx+1)%MUSICAS.length;
+            var m=musicaAudio();if(!m)return;
+            m.volume=0.8;m.play().catch(function(){});heard("sfx");
+           }catch(e){}
+          };'''
+
+          if new_click in s:
+              print('clique ja ajustado')
+          else:
+              assert s.count(old_click)==1, ('old_click', s.count(old_click))
+              s=s.replace(old_click,new_click)
+              print('clique ajustado')
+
+          old_aria='aria-label="Tocar ou pausar m\u00fasica" title="Tocar ou pausar m\u00fasica"'
+          new_aria='aria-label="Trocar de m\u00fasica" title="Trocar de m\u00fasica"'
+          if old_aria in s:
+              s=s.replace(old_aria,new_aria)
+              print('aria ajustado')
+
+          open(p,'w',encoding='utf-8').write(s)
+          PY
+
+      - name: Commitar no main
+        run: |
+          set -e
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.html
+          if ! git diff --cached --quiet; then
+            git commit -m "feat: botao de musicas alterna a faixa ao clicar"
+            git push origin HEAD:main
+          else
+            echo "Nada a commitar"
+          fi
+
+      - name: Publicar na branch gh-pages
+        run: |
+          set -e
+          mkdir -p site
+          cp index.html walace.glb site/
+          if [ -d assets ]; then cp -r assets site/; fi
+          cat > site/README.md <<'EOR'
+          # Walace Bot v11
+
+          Versao mais completa: base da previa isolada (trilha de aprendizado, revisao, streak, backup e protecao entre abas) + modelo 3D ciborgue.
+          EOR
+          cd site
+          git init -b gh-pages
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "deploy: botao de musicas alterna a faixa ao clicar"
+          git push --force "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" gh-pages
