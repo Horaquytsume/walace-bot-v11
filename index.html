@@ -703,6 +703,8 @@ body[data-motion="none"] .avatar.talk .eq span{height:12px}
 }
 .menu button.done .e-wrap{background:var(--card);border-color:var(--ok-border)}
 
+/* Comidas mantém a confirmação de conclusão, mas usa azul em vez do verde. */
+.menu button.lesson-food.done{border-color:var(--ac2-border);background:linear-gradient(180deg,var(--card) 0%,var(--ac2) 100%)}
 .menu button.lesson-art-card{padding:8px}
 .menu button .lesson-art{display:block;width:100%;height:auto;aspect-ratio:3/4;object-fit:contain;border-radius:12px;background:var(--card-soft)}
 
@@ -2338,7 +2340,7 @@ function renderSection(title,items){
  var btns=items.map(function(item){
   var l=item.l,i=item.i,isDone=!!doneLessons[l.t],level=item.stage.name,goal=LESSON_GUIDANCE[l.t]||"Pratique o vocabulário desta lição e tente usar uma palavra em uma frase.";
   var art=LESSON_CARD_ART[l.t];
-  var cls=(isDone?'done ':'')+(art?'lesson-art-card':'');
+  var cls=(isDone?'done ':'')+(l.t==='Comidas'?'lesson-food ':'')+(art?'lesson-art-card':'');
   return '<button type="button" data-i="'+i+'"'+(cls?' class="'+cls+'"':'')+'>'+
    (isDone?'<span class="done-mark" aria-label="Concluída">✅</span>':'')+
    (art?'<img class="lesson-art" src="'+art+'" alt="">':'<span class="e-wrap" aria-hidden="true">'+l.e+'</span>')+
