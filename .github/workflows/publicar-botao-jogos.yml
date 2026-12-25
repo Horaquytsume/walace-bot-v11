@@ -1,0 +1,43 @@
+name: Publicar botão de jogos
+'on':
+  push:
+    branches:
+    - instalar-botao-jogos-20261225
+    paths:
+    - .github/workflows/publicar-botao-jogos.yml
+permissions:
+  contents: write
+  pages: write
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        fetch-depth: 1
+    - name: Atualizar as duas versões com segurança
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      run: "set -euo pipefail\n[ \"$(git rev-parse HEAD)\" = \"$GITHUB_SHA\" ]\npython3 - <<'PY'\nfrom pathlib import\
+        \ Path\nimport hashlib\nfiles=sorted(Path('tmp-jogos').glob('parte*.txt'))\nassert [p.name for p in files]\
+        \ == [f'parte{i:02d}.txt' for i in range(16)]\ndata=b''.join(p.read_bytes() for p in files)\nassert hashlib.sha256(data).hexdigest()\
+        \ == 'b9d69d0a6239851a325ee825fb0f67e9047d0d7db6f3e4dcbaeac561162a9b21'\nPath('/tmp/jogos-src.txt').write_bytes(data)\n\
+        PY\ngh api \"repos/$GITHUB_REPOSITORY/pages\" > /tmp/pages-config.json\npython3 - <<'PY'\nimport json\n\
+        p=json.load(open('/tmp/pages-config.json'))\nassert p.get('source',{}).get('branch') == 'gh-pages', 'fonte\
+        \ Pages diferente'\nassert p.get('build_type') == 'legacy', 'modo Pages diferente'\nPY\ngit fetch --no-tags\
+        \ origin +refs/heads/main:refs/remotes/origin/main +refs/heads/gh-pages:refs/remotes/origin/gh-pages\n[\
+        \ \"$(git rev-parse refs/remotes/origin/main)\" = '2ec4c2aeed17682f339c64f73a706e47f91f61c0' ]\n[ \"$(git\
+        \ rev-parse refs/remotes/origin/gh-pages)\" = 'f873122ba03cb17fd8e49ad9799d26a04becc9e0' ]\ngit config user.name\
+        \ 'github-actions[bot]'\ngit config user.email '41898282+github-actions[bot]@users.noreply.github.com'\n\
+        for branch in main gh-pages; do\n  git checkout --detach \"refs/remotes/origin/$branch\"\n  python3 - <<'PY'\n\
+        from pathlib import Path\nimport hashlib,re\np=Path('index.html'); old=p.read_bytes()\nassert hashlib.sha256(old).hexdigest()\
+        \ == '75e06c1980d0f6a0c766ae5c8c6ab1e8d66404056f384f7bb9154d1609b3fd61'\npat=rb'(<button type=\"button\"\
+        \ id=\"tGame\"[^>]*>)(.*?)(</button>)'\nm=list(re.finditer(pat,old,re.S)); assert len(m)==1\nm=m[0]; assert\
+        \ m.group(2).decode() == '<span aria-hidden=\"true\">\U0001F579️</span>'\nsrc=Path('/tmp/jogos-src.txt').read_bytes()\n\
+        new=old[:m.start(2)]+b'<img src=\"'+src+b'\" alt=\"\" aria-hidden=\"true\">'+old[m.end(2):]\nassert hashlib.sha256(new).hexdigest()\
+        \ == '0f012b8895b6dc05a98ab956cf40b3344731b4426467d83e67f059833ba5748f'\np.write_bytes(new)\nPY\n  git add\
+        \ index.html\n  [ \"$(git diff --cached --name-only)\" = 'index.html' ]\n  git commit -m 'Atualiza imagem\
+        \ do botao de jogos'\n  if [ \"$branch\" = 'main' ]; then MAIN_NEW=\"$(git rev-parse HEAD)\"; else PAGES_NEW=\"\
+        $(git rev-parse HEAD)\"; fi\ndone\ngit push --atomic origin \"$MAIN_NEW:refs/heads/main\" \"$PAGES_NEW:refs/heads/gh-pages\"\
+        \necho \"Main: $MAIN_NEW\"\necho \"Pages: $PAGES_NEW\"\ngh api --method POST \"repos/$GITHUB_REPOSITORY/pages/builds\"\
+        \ > /tmp/pages-build.json\necho 'GitHub Pages build solicitado'\n"
