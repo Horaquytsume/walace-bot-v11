@@ -26,27 +26,12 @@ jobs:
       - name: Aplicar o patch no index.html
         run: python3 scripts/patch_soundtrack.py
 
-      - name: Incluir assets/ na publicacao do gh-pages
-        run: |
-          set -e
-          python3 - <<'PY'
-          import io
-          p = ".github/workflows/build-pages.yml"
-          s = io.open(p, encoding="utf-8").read()
-          if "cp -r assets site/" not in s:
-              s = s.replace("cp index.html walace.glb site/", "cp index.html walace.glb site/\n          cp -r assets site/")
-              io.open(p, "w", encoding="utf-8").write(s)
-              print("build-pages atualizado")
-          else:
-              print("build-pages ja inclui assets")
-          PY
-
       - name: Commitar no main
         run: |
           set -e
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add index.html assets/catch_the_rhythm_high.mp3 .github/workflows/build-pages.yml scripts/patch_soundtrack.py
+          git add index.html assets/catch_the_rhythm_high.mp3 scripts/patch_soundtrack.py
           if ! git diff --cached --quiet; then
             git commit -m "feat: trilha sonora nos efeitos e no botao de musica"
             git push origin HEAD:main
