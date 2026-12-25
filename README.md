@@ -2,7 +2,7 @@
 Walace Bot v11 — versão mais completa: base da prévia isolada (trilha, revisão, streak, backup e proteção entre abas) + modelo 3D ciborgue
 
 ## Músicas
-O botão de músicas (aba com o nome da faixa, ex.: "Aprendendo o ABC") toca a lista definida em `index.html`, na variável `MUSICAS`:
+O botão de músicas toca a lista definida em `index.html`, na variável `MUSICAS`:
 
 ```js
 var MUSICAS=[
@@ -10,4 +10,4 @@ var MUSICAS=[
 ];
 ```
 
-Para acrescentar uma música: coloque o arquivo em `assets/` e adicione uma linha `{nome:"Nome da música",arquivo:"assets/arquivo.mp3"}`. O nome aparece no botão; com mais de uma faixa, aparece o botão ⏭ para passar para a próxima.
+Para acrescentar uma música: coloque o arquivo em `assets/` e adicione uma linha `{nome:"Nome da música",arquivo:"assets/arquivo.mp3"}`. O botão toca/pausa a primeira faixa da lista.
