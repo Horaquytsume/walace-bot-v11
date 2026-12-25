@@ -1,0 +1,33 @@
+name: Reverter botao de musicas ao formato anterior
+
+on:
+  push:
+    paths:
+      - '.github/workflows/revert-musicas.yml'
+      - 'scripts/patch_revert_musicas.py'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Aplicar patch no index.html
+        run: python3 scripts/patch_revert_musicas.py
+
+      - name: Commitar no main
+        run: |
+          set -e
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.html
+          if ! git diff --cached --quiet; then
+            git commit -m "fix: botao de musicas sem nome e sem proxima faixa"
+            git push origin HEAD:main
+          else
+            echo "Nada a commitar"
+          fi
