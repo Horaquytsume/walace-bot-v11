@@ -1,0 +1,55 @@
+name: Adicionar trilha sonora (catch_the_rhythm_high.mp3)
+
+on:
+  push:
+    paths:
+      - '.github/workflows/add-soundtrack.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  add:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Baixar o audio para assets/
+        run: |
+          set -e
+          mkdir -p assets
+          curl -sL -o assets/catch_the_rhythm_high.mp3 "https://imserver.teamily.ai/im_api/object/1264846607686240/msg_file_179818110459581567851/catch_the_rhythm_high.mp3"
+          ls -la assets/catch_the_rhythm_high.mp3
+          file assets/catch_the_rhythm_high.mp3
+
+      - name: Aplicar o patch no index.html
+        run: python3 scripts/patch_soundtrack.py
+
+      - name: Incluir assets/ na publicacao do gh-pages
+        run: |
+          set -e
+          python3 - <<'PY'
+          import io
+          p = ".github/workflows/build-pages.yml"
+          s = io.open(p, encoding="utf-8").read()
+          if "cp -r assets site/" not in s:
+              s = s.replace("cp index.html walace.glb site/", "cp index.html walace.glb site/\n          cp -r assets site/")
+              io.open(p, "w", encoding="utf-8").write(s)
+              print("build-pages atualizado")
+          else:
+              print("build-pages ja inclui assets")
+          PY
+
+      - name: Commitar no main
+        run: |
+          set -e
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.html assets/catch_the_rhythm_high.mp3 .github/workflows/build-pages.yml scripts/patch_soundtrack.py
+          if ! git diff --cached --quiet; then
+            git commit -m "feat: trilha sonora nos efeitos e no botao de musica"
+            git push origin HEAD:main
+          else
+            echo "Nada a commitar"
+          fi
