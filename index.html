@@ -1113,6 +1113,12 @@ body[data-motion="none"] .avatar.talk .eq span{height:12px}
 .topbar > .brand,.topbar > .row{position:relative;z-index:2}
 .topbar .brand h1,.topbar .brand-sub{color:#fff;text-shadow:0 1px 4px #000}
 
+/* Artes dos botões iniciais enviados pelo usuário; as ações e rótulos acessíveis permanecem. */
+.tabs button.image-tab{min-height:0;aspect-ratio:1/1;padding:0;border:0;border-radius:16px;background:transparent;box-shadow:none;overflow:hidden;line-height:0}
+.tabs button.image-tab img{display:block;width:100%;height:100%;object-fit:contain;border-radius:inherit}
+.tabs button.image-tab:hover:not(.on){background:transparent;box-shadow:0 4px 14px rgba(37,88,176,.14)}
+.tabs button.image-tab.on{background:transparent;color:inherit;box-shadow:0 0 0 3px var(--ac),var(--shadow-sm)}
+
 /* Layout para telas pequenas: controles acessíveis e sem corte lateral. */
 @media (max-width: 600px){
  .menu{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -1133,6 +1139,7 @@ body[data-motion="none"] .avatar.talk .eq span{height:12px}
  .topbar button.calm-btn{padding:7px 6px;font-size:.82em}
  .topbar button.icon-btn{padding:7px 8px}
  body:not(.big):not(.easy) .tabs button{font-size:.86em;padding:8px 3px;white-space:nowrap}
+ body:not(.big):not(.easy) .tabs button.image-tab{padding:0}
  .menu{gap:8px}
  .menu button{padding:13px 6px}
  .opts:not(.col1) button{font-size:36px;padding:10px 4px}
@@ -1387,9 +1394,9 @@ body[data-motion="none"] .avatar.talk .eq span{height:12px}
 
 <nav class="tabs" aria-label="Seções do aplicativo">
  <button type="button" id="tLessons" class="on">📚 Lições (39)</button>
- <button type="button" id="tCards">📖 Fichas (598)</button>
- <button type="button" id="tReview">🧠 Revisão</button>
- <button type="button" id="tBackup">💾 Backup</button>
+ <button type="button" id="tCards" class="image-tab" aria-label="Fichas (598)"><img src="assets/nav-fichas.webp" alt=""><span class="sr-only" id="cardsTabLabel">Fichas (598)</span></button>
+ <button type="button" id="tReview" class="image-tab" aria-label="Revisão"><img src="assets/nav-revisao.webp" alt=""><span class="sr-only">Revisão</span></button>
+ <button type="button" id="tBackup" class="image-tab" aria-label="Backup"><img src="assets/nav-backup.webp" alt=""><span class="sr-only">Backup</span></button>
 </nav>
 
 <section class="stage" id="stage" data-mood="idle" aria-label="Professor Walace Bot">
@@ -1617,7 +1624,7 @@ var CUR=null,AUD={"hello": "SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjYwLjE2LjEwMAAAAAAA
 
 var totalCardsCount=DECKS.reduce(function(acc,d){return acc+d.items.length},0);
 $("#tLessons").textContent="📚 Lições ("+LESSONS.length+")";
-$("#tCards").textContent="📖 Fichas ("+totalCardsCount+")";
+$("#cardsTabLabel").textContent="Fichas ("+totalCardsCount+")";$("#tCards").setAttribute("aria-label","Fichas ("+totalCardsCount+")");
 
 /* ===========================================================
    HOLOGRAPHIC PARTICLE ENGINE (SPARKLES & FEEDBACK FX)
