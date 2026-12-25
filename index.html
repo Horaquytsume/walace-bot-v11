@@ -1177,10 +1177,10 @@ body[data-motion="none"] .avatar.talk .eq span{height:12px}
 .topbar>.row{position:absolute;inset:0;display:block;z-index:2;pointer-events:none}
 .topbar .star-pill{position:absolute;left:52.0%;top:40%;width:6.4%;height:23%;display:flex;justify-content:center;align-items:center;padding:0;border:0;border-radius:8px;background:transparent;color:#b9f4ff;font-size:clamp(13px,4vw,28px);line-height:1;font-weight:900;text-shadow:0 2px 2px #001d47,0 0 7px #5ad8ff;pointer-events:none}
 .topbar .star-pill .star-symbol{display:none}
-.topbar button.icon-btn#bSet{position:absolute;left:70%;top:10%;width:23%!important;height:80%!important;min-width:44px!important;min-height:44px!important;padding:0;border:0;background:transparent;box-shadow:none;border-radius:50%;pointer-events:auto}
+.topbar button.icon-btn#bSet{position:absolute;left:82%;top:10%;width:13%!important;height:80%!important;min-width:44px!important;min-height:44px!important;padding:0;border:0;background:transparent;box-shadow:none;border-radius:50%;pointer-events:auto}
 .topbar button.icon-btn#bSet:hover{background:rgba(112,219,255,.14)}
 .topbar button.icon-btn#bSet:focus-visible{outline:3px solid #fff;outline-offset:2px}
-.topbar button.calm-btn#bCalm{position:absolute;left:20%;top:14%;width:27%;height:72%;min-width:44px;min-height:44px;padding:0;border:0;border-radius:27px;background:transparent;color:transparent;font-size:0;line-height:0;box-shadow:none;pointer-events:auto;z-index:3}.topbar button.calm-btn#bCalm:hover{background:rgba(99,221,255,.12);box-shadow:inset 0 0 0 2px rgba(145,235,255,.55)}.topbar button.calm-btn#bCalm:focus-visible{outline:3px solid #fff;outline-offset:3px;background:rgba(99,221,255,.16)}
+.topbar button.calm-btn#bCalm{position:absolute;left:60.5%;top:14%;width:20%;height:72%;min-width:44px;min-height:44px;padding:0;border:0;border-radius:27px;background:transparent;color:transparent;font-size:0;line-height:0;box-shadow:none;pointer-events:auto;z-index:3}.topbar button.calm-btn#bCalm:hover{background:rgba(99,221,255,.12);box-shadow:inset 0 0 0 2px rgba(145,235,255,.55)}.topbar button.calm-btn#bCalm:focus-visible{outline:3px solid #fff;outline-offset:3px;background:rgba(99,221,255,.16)}
 .tabs{margin-top:39px}
 @media(max-width:400px){.topbar .star-pill{font-size:clamp(12px,4vw,16px)}}
 
@@ -2977,7 +2977,6 @@ $("#bCalm").onclick=function(){
  if(nextIndex<0){talk("Todas as lições já foram concluídas. Muito bem!");return}
  start(nextIndex);
 };
-$("#bBack").onclick=closeCalm;
 $("#bBack").onclick=closeCalm;
 
 document.addEventListener("keydown",function(e){
