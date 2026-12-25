@@ -1969,20 +1969,6 @@ function sfxMp3(){
 function playSfx(kind){
  if(!cfg.sfx)return;
  ac();
- var m=sfxMp3();
- if(m){
-  try{
-   m.volume=0.8;
-   try{m.currentTime=0}catch(e){}
-   m.onended=function(){heard("sfx")};
-   var mp=m.play();
-   if(mp&&mp.catch)mp.catch(function(){playSfxFallback(kind)});
-   return;
-  }catch(e){}
- }
- playSfxFallback(kind);
-}
-function playSfxFallback(kind){
  var src=SFX_WAV[kind];
  if(src){
   try{
