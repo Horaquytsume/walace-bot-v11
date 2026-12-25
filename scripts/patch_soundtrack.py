@@ -3,12 +3,8 @@ import io, sys
 p = "index.html"
 s = io.open(p, encoding="utf-8").read()
 
-if "SFX_MP3" in s:
-    print("ja aplicado")
-    sys.exit(0)
-
-old1 = 'function playSfx(kind){\n if(!cfg.sfx)return;\n ac();\n var src=SFX_WAV[kind];'
-new1 = '''var SFX_MP3="assets/catch_the_rhythm_high.mp3",sfxMp3El=null;
+# 1) Se o patch anterior (audio nos efeitos) foi aplicado, reverter playSfx.
+applied1 = '''var SFX_MP3="assets/catch_the_rhythm_high.mp3",sfxMp3El=null;
 function sfxMp3(){
  try{if(!sfxMp3El){sfxMp3El=new Audio(SFX_MP3);sfxMp3El.preload="auto"}}catch(e){}
  return sfxMp3El;
@@ -32,13 +28,23 @@ function playSfx(kind){
 function playSfxFallback(kind){
  var src=SFX_WAV[kind];'''
 
-if s.count(old1) != 1:
-    print("ERRO: bloco playSfx nao encontrado (ocorrencias=%d)" % s.count(old1))
-    sys.exit(1)
-s = s.replace(old1, new1)
+reverted1 = '''var SFX_MP3="assets/catch_the_rhythm_high.mp3",sfxMp3El=null;
+function sfxMp3(){
+ try{if(!sfxMp3El){sfxMp3El=new Audio(SFX_MP3);sfxMp3El.preload="auto"}}catch(e){}
+ return sfxMp3El;
+}
+function playSfx(kind){
+ if(!cfg.sfx)return;
+ ac();
+ var src=SFX_WAV[kind];'''
 
-old2 = '$("#tMusic").onclick=function(){window.open("https://gemini.google.com/share/3c64aa765c7c8a8213a619ab501ff02d","_blank","noopener,noreferrer")};'
-new2 = '''$("#tMusic").onclick=function(){
+if applied1 in s:
+    s = s.replace(applied1, reverted1)
+    print("playSfx revertido")
+
+# 2) Botao "Escutar musicas" toca o audio.
+old = '$("#tMusic").onclick=function(){window.open("https://gemini.google.com/share/3c64aa765c7c8a8213a619ab501ff02d","_blank","noopener,noreferrer")};'
+new = '''$("#tMusic").onclick=function(){
  try{
   var m=sfxMp3();
   if(!m)return;
@@ -47,10 +53,14 @@ new2 = '''$("#tMusic").onclick=function(){
  }catch(e){}
 };'''
 
-if s.count(old2) != 1:
-    print("ERRO: bloco tMusic nao encontrado (ocorrencias=%d)" % s.count(old2))
+if old in s:
+    s = s.replace(old, new)
+    print("botao de musicas atualizado")
+elif new in s:
+    print("botao de musicas ja atualizado")
+else:
+    print("ERRO: bloco tMusic nao encontrado")
     sys.exit(1)
-s = s.replace(old2, new2)
 
 io.open(p, "w", encoding="utf-8").write(s)
-print("patch aplicado")
+print("ok")

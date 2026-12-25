@@ -1,4 +1,4 @@
-name: Adicionar trilha sonora (catch_the_rhythm_high.mp3)
+name: Ajustar trilha sonora (somente botao de musicas)
 
 on:
   push:
