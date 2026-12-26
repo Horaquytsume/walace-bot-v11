@@ -1,6 +1,6 @@
 /* SUGESTÃO, não incluída no HTML e não aplicada ao site. */
 /* Carregar após o mapa global AUD e antes dos handlers que chamam WalaceAI. */
-const walaceAI = WalaceAI.createWalaceAI(); // OFF mesmo se houver endpoint persistido.
+const walaceAI = WalaceAI.createWalaceAI(); // Sempre OFF; endpoint não é persistido.
 let walaceQuizEpoch = 0;
 
 function walaceQuizNovaEtapa() {
@@ -10,13 +10,12 @@ function walaceQuizNovaEtapa() {
 
 // Chamar somente após o handler atualizar validação/pontuação/feedback offline.
 // respostaUsuario é o campo camelCase do PDF; só quatro valores curtos seguem à API.
-function walaceQuizComplemento(contexto, acao, palavra, respostaUsuario) {
+function walaceQuizComplemento(contexto, acao, palavra) {
   const epoch = walaceQuizEpoch;
   return walaceAI.reagir({
     contexto: contexto,
     acao: acao, // contrato previsto: "acerto" ou "erro"
     palavra: palavra,
-    respostaUsuario: respostaUsuario,
     falaPadrao: function offlineJaExecutado() {} // o quiz offline já reagiu uma vez
   }).then(function (resposta) {
     if (!resposta || epoch !== walaceQuizEpoch) return null;
@@ -28,9 +27,12 @@ function walaceQuizComplemento(contexto, acao, palavra, respostaUsuario) {
     else if (resposta.pose === "think") mood("think");
     else if (resposta.pose === "wave") mood("", true); // efeito wave temporário do app
     else if (resposta.pose === "idle") mood("");
-    // say() é o player/TTS existente. O módulo só mantém audio_key se AUD[key] existir;
-    // prefere esse item local autorizado, sem tocar URL/bytes indicados pelo servidor.
-    say(resposta.tem_audio_offline && resposta.audio_key ? resposta.audio_key : resposta.frase_en);
+    // Somente pronunciar um clip já existente e validado no catálogo local AUD.
+    // Se não houver clip aprovado, manter a pronúncia/fallback offline já executada pelo quiz;
+    // nunca passar texto arbitrário do Worker para TTS nem carregar áudio remoto.
+    if (resposta.tem_audio_offline && resposta.audio_key && Object.prototype.hasOwnProperty.call(AUD, resposta.audio_key)) {
+      say(resposta.audio_key);
+    }
     return resposta;
   });
 }
