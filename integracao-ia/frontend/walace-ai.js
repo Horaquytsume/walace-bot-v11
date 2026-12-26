@@ -6,8 +6,7 @@
 })(typeof globalThis !== "undefined" ? globalThis : this, function () {
   "use strict";
 
-  const STORAGE_KEY = "walaceAI.config.v1";
-  const MAX = Object.freeze({ contexto: 120, acao: 48, palavra: 96, resposta_usuario: 120 });
+  const MAX = Object.freeze({ contexto: 120, acao: 48, palavra: 96 });
   // Exact pose contract from the guide/backend; app-internal talk/talkc are not API poses.
   const POSES = new Set(["idle", "happy", "think", "oops", "wave"]);
   const DEFAULT_TIMEOUT_MS = 4500;
@@ -15,22 +14,22 @@
   function createWalaceAI(options) {
     options = options || {};
     const fetcher = options.fetch || (typeof fetch === "function" ? fetch.bind(globalThis) : null);
-    const storage = options.storage === undefined
-      ? (typeof localStorage !== "undefined" ? localStorage : null)
-      : options.storage;
     const getAudioMap = options.getAudioMap || function () {
       return typeof globalThis !== "undefined" && globalThis.AUD && typeof globalThis.AUD === "object"
         ? globalThis.AUD : Object.create(null);
     };
     const timeoutMs = Number.isFinite(options.timeoutMs) ? Math.max(50, Math.min(options.timeoutMs, 15000)) : DEFAULT_TIMEOUT_MS;
-    let enabled = false; // Always OFF at page load; activation must be explicit in this runtime.
-    let endpoint = loadEndpoint();
+    const AbortControllerImpl = options.AbortController || (typeof AbortController !== "undefined" ? AbortController : null);
+    let enabled = false; // Always OFF at page load; activation must be explicit in developer config.
+    let endpoint = null;
     let requestId = 0;
+    const pendingControllers = new Set();
 
     function validEndpoint(value) {
       if (typeof value !== "string" || value.length > 2048) return false;
       try {
         const u = new URL(value);
+        if (u.pathname.endsWith("/api/fala/")) u.pathname = u.pathname.slice(0, -1);
         if (u.protocol !== "https:" || u.username || u.password || u.search || u.hash) return false;
         if (u.pathname.replace(/\/$/, "") !== "/api/fala") return false;
         const host = u.hostname.toLowerCase();
@@ -40,35 +39,17 @@
       } catch (_) { return false; }
     }
 
-    function loadEndpoint() {
-      try {
-        if (!storage) return null;
-        const raw = storage.getItem(STORAGE_KEY);
-        if (!raw) return null;
-        const saved = JSON.parse(raw);
-        return saved && validEndpoint(saved.endpoint) ? saved.endpoint : null;
-      } catch (_) { return null; }
-    }
-
-    function saveEndpoint(value) {
-      try {
-        if (!storage) return;
-        if (value) storage.setItem(STORAGE_KEY, JSON.stringify({ endpoint: value }));
-        else storage.removeItem(STORAGE_KEY);
-      } catch (_) { /* Storage failure must not break the offline app. */ }
-    }
-
     function configure(config) {
       config = config || {};
       if (Object.prototype.hasOwnProperty.call(config, "endpoint")) {
         if (config.endpoint === null || config.endpoint === "") {
           endpoint = null;
           enabled = false;
-          saveEndpoint(null);
         } else {
           if (!validEndpoint(config.endpoint)) throw new TypeError("A URL HTTPS de proxy /api/fala é obrigatória.");
-          endpoint = new URL(config.endpoint).href;
-          saveEndpoint(endpoint);
+          const canonical = new URL(config.endpoint);
+          if (canonical.pathname.endsWith("/api/fala/")) canonical.pathname = canonical.pathname.slice(0, -1);
+          endpoint = canonical.href;
         }
       }
       if (config.enabled === true) {
@@ -77,7 +58,7 @@
       } else if (config.enabled === false) {
         enabled = false;
       }
-      requestId++; // Discard any result already in flight after a setting change.
+      cancelPending();
       return getConfig();
     }
 
@@ -86,14 +67,18 @@
     }
     function deactivate() {
       enabled = false;
-      requestId++;
+      cancelPending();
       return getConfig();
     }
     function getConfig() {
       return Object.freeze({ enabled: enabled, endpoint: endpoint });
     }
     function cancelPending() {
-      requestId++;
+      requestId++; // Also discard a response if a transport ignores AbortSignal.
+      for (const controller of pendingControllers) {
+        try { controller.abort(); } catch (_) { /* Cancellation must not break offline flow. */ }
+      }
+      pendingControllers.clear();
     }
 
     function cleanInput(value, maxLength) {
@@ -109,9 +94,7 @@
       return {
         contexto: cleanInput(fields.contexto, MAX.contexto),
         acao: cleanInput(fields.acao, MAX.acao),
-        palavra: cleanInput(fields.palavra, MAX.palavra),
-        // PDF caller uses camelCase; the backend wire contract is snake_case.
-        resposta_usuario: cleanInput(fields.resposta_usuario !== undefined ? fields.resposta_usuario : fields.respostaUsuario, MAX.resposta_usuario)
+        palavra: cleanInput(fields.palavra, MAX.palavra)
       };
     }
 
@@ -144,7 +127,8 @@
       let timer;
       let controller;
       try {
-        controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+        controller = AbortControllerImpl ? new AbortControllerImpl() : null;
+        if (controller) pendingControllers.add(controller);
         const timeout = new Promise(function (_, reject) {
           timer = setTimeout(function () {
             if (controller) controller.abort();
@@ -170,6 +154,7 @@
         return null;
       } finally {
         if (timer) clearTimeout(timer);
+        if (controller) pendingControllers.delete(controller);
       }
     }
 
