@@ -46,7 +46,7 @@ jobs:
           set -e
           mkdir -p site
           cp index.html walace.glb site/
-          if [ -d assets ]; then cp -r assets site/; fi
+          if [ -d assets ]; then cp -r assets site/; fi; if [ -d integracao-ia/frontend ]; then mkdir -p site/integracao-ia && cp -r integracao-ia/frontend site/integracao-ia/; fi
           cat > site/README.md <<'EOF'
           # Walace Bot v11
 
