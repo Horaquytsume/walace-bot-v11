@@ -1,0 +1,60 @@
+name: Figuras no exercício de Cumprimentos
+'on':
+  push:
+    branches:
+    - figuras-exercicio-cumprimentos-20261225
+    paths:
+    - .github/workflows/figuras-exercicio.yml
+permissions:
+  contents: write
+  pages: write
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        fetch-depth: 1
+    - name: Testar e publicar imagens
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      run: "set -euo pipefail\n[ \"$(git rev-parse HEAD)\" = \"$GITHUB_SHA\" ]\ngh api \"repos/$GITHUB_REPOSITORY/pages\" >/tmp/pages.json\npython3 -c 'import\
+        \ json;p=json.load(open(\"/tmp/pages.json\"));assert p.get(\"source\",{}).get(\"branch\")==\"gh-pages\" and p.get(\"build_type\")==\"legacy\"'\n\
+        git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main +refs/heads/gh-pages:refs/remotes/origin/gh-pages\n[ \"$(git rev-parse refs/remotes/origin/main)\"\
+        \ = '4bc8f110ad13e1bc2930c0eb2546d65945ab5c67' ]\n[ \"$(git rev-parse refs/remotes/origin/gh-pages)\" = '9c3d7a974107372b0457e060e5e70c34aa4018dc'\
+        \ ]\ngit config user.name 'github-actions[bot]'\ngit config user.email '41898282+github-actions[bot]@users.noreply.github.com'\ncat > /tmp/apply.py\
+        \ <<'PY'\nfrom pathlib import Path\nimport hashlib\np=Path('index.html'); s=p.read_text(); assert hashlib.sha256(s.encode()).hexdigest()=='75262802e24a97ad6d791e8a00ac24ab5a39796f7a39e2d2409dcee83be2d5a8'\n\
+        start=s.index(\"(w[0]==='Please'?\");end=s.index(':w[2])',start)+len(':w[2])');expr=s[start:end]\nassert len(expr)>300000 and expr.count('w[0]===')==8\n\
+        s=s[:start]+'renderLessonFigure(w)'+s[end:]\nneedle='function learn(w){';assert s.count(needle)==1\ns=s.replace(needle,'function renderLessonFigure(w){return\
+        \ '+expr+';}\\n\\n'+needle,1)\ncss='.opts button{font-size:44px;padding:14px 8px;min-height:86px;border-radius:16px}'\nassert s.count(css)==1\n\
+        s=s.replace(css,css+'\\n.opts button.quiz-picture img{display:block;width:100%!important;height:auto!important;max-height:100px!important;aspect-ratio:1/1;object-fit:contain;margin:auto;border-radius:10px!important}',1)\n\
+        old='(rev?\\'<div class=\"big-e\" aria-hidden=\"true\">\\'+w[2]+'\nnew='(rev?\\'<div class=\"big-e\" aria-hidden=\"true\">\\'+(L===LESSONS[0]?renderLessonFigure(w):w[2])+'\n\
+        assert s.count(old)==1;s=s.replace(old,new,1)\nold='h+=\\'<button type=\"button\" data-i=\"\\'+i+\\'\"\\'+(rev?\\' lang=\"en\"\\':\\' aria-label=\"\
+        \\'+esc(o[1])+\\'\"\\')+\\'>\\'+(rev?esc(o[0]):o[2])+\\'</button>\\';'\nnew='h+=\\'<button type=\"button\"\\'+(!rev&&L===LESSONS[0]?\\' class=\"\
+        quiz-picture\"\\':\\'\\')+\\' data-i=\"\\'+i+\\'\"\\'+(rev?\\' lang=\"en\"\\':\\' aria-label=\"\\'+esc(o[1])+\\'\"\\')+\\'>\\'+(rev?esc(o[0]):(L===LESSONS[0]?renderLessonFigure(o):o[2]))+\\\
+        '</button>\\';'\nassert s.count(old)==1;s=s.replace(old,new,1)\np.write_text(s)\nPY\ngit checkout --detach refs/remotes/origin/main\npython3 /tmp/apply.py\n\
+        printf '%s  index.html\\n' f5f1eacf3e3e31d64c60e8768b343b60be2b630abf143f30fd473daf9d50b6cb | sha256sum -c -\nnpm install --prefix /tmp/wbtest --no-save\
+        \ playwright-core\npython3 -m http.server 18112 --bind 127.0.0.1 >/tmp/http.log 2>&1 &\nSERVER=$!\ntrap 'kill \"$SERVER\" 2>/dev/null || true' EXIT\n\
+        cat > /tmp/wbtest/test.cjs <<'JS'\nconst {chromium}=require('playwright-core');\n(async()=>{const b=await chromium.launch({executablePath:'/usr/bin/google-chrome',headless:true,args:['--no-sandbox']});const\
+        \ p=await b.newPage({viewport:{width:360,height:780}});try{\nawait p.goto('http://127.0.0.1:18112/',{waitUntil:'domcontentloaded'});\nawait p.getByRole('button',{name:'Cumprimentos\
+        \ Iniciante Cumprimente, agradeça e se despeça em situações comuns.'}).click();\nconst words=['Hello','Goodbye','Good morning','Good night','Please','Thank\
+        \ you','Yes','No'],pt=['Olá','Tchau','Bom dia','Boa noite','Por favor','Obrigado(a)','Sim','Não'],images={};\nfor(let i=0;i<8;i++){await p.locator('.w').first().waitFor();let\
+        \ word=(await p.locator('.w').first().innerText()).trim();if(word!==words[i])throw Error('Palavra '+word);let img=p.locator('.big-e img');await\
+        \ img.evaluate(x=>x.decode());images[pt[i]]=await img.getAttribute('src');await p.getByRole('button',{name:'Próxima'}).click()}\nfor(let i=0;i<8;i++){\n\
+        \ let text=(await p.locator('.pt b[lang=en]').first().innerText()).trim();let ix=words.indexOf(text);if(ix<0)throw Error('Questão desconhecida '+text);\n\
+        \ let bs=p.locator('.opts button');if(await bs.count()!==3)throw Error('Faltam opções');\n for(let j=0;j<3;j++){let button=bs.nth(j),label=await\
+        \ button.getAttribute('aria-label'),im=button.locator('img');if(await im.count()!=1)throw Error('Imagem ausente '+label);await im.evaluate(x=>x.decode());if((await\
+        \ im.getAttribute('src'))!==images[label])throw Error('Imagem trocada '+label);let box=await im.boundingBox();if(!box||box.width<=0||box.width>120)throw\
+        \ Error('Tamanho incorreto '+label);}\n await p.locator('.opts button').filter({has:p.locator('img')}).getByText('impossivel').count();\n await\
+        \ p.locator('.opts button').getByRole('img').count().catch(()=>{});\n await p.locator('.opts button[aria-label='+JSON.stringify(pt[ix])+']').click();\n\
+        \ if(!await p.locator('.opts button.good').count())throw Error('Resposta certa não reconhecida');await p.getByRole('button',{name:'Próxima'}).click();\n\
+        }\nfor(let i=0;i<4;i++){let img=p.locator('.big-e img');if(await img.count()!=1)throw Error('Imagem do desafio reverso ausente');let src=await img.getAttribute('src');let\
+        \ ix=pt.findIndex(x=>images[x]===src);if(ix<0)throw Error('Figura reversa errada');await p.getByRole('button',{name:words[ix],exact:true}).click();if(!await\
+        \ p.locator('.opts button.good').count())throw Error('Resposta reversa errada');if(i<3)await p.getByRole('button',{name:'Próxima'}).click();}\n\
+        console.log('8 figuras, 8 perguntas e 4 reversas OK');\n}finally{await b.close()}})().catch(e=>{console.error(e);process.exit(1)});\nJS\nnode /tmp/wbtest/test.cjs\n\
+        git add index.html\n[ \"$(git diff --cached --name-only)\" = 'index.html' ]\ngit commit -m 'Usa imagens nos exercícios de Cumprimentos'\nMAIN_NEW=\"\
+        $(git rev-parse HEAD)\"\ngit checkout --detach refs/remotes/origin/gh-pages\npython3 /tmp/apply.py\nprintf '%s  index.html\\n' f5f1eacf3e3e31d64c60e8768b343b60be2b630abf143f30fd473daf9d50b6cb\
+        \ | sha256sum -c -\ngit add index.html\n[ \"$(git diff --cached --name-only)\" = 'index.html' ]\ngit commit -m 'Usa imagens nos exercícios de Cumprimentos'\n\
+        PAGES_NEW=\"$(git rev-parse HEAD)\"\ngit push --atomic origin \"$MAIN_NEW:refs/heads/main\" \"$PAGES_NEW:refs/heads/gh-pages\"\ngh api --method\
+        \ POST \"repos/$GITHUB_REPOSITORY/pages/builds\" >/tmp/build.json\n"
