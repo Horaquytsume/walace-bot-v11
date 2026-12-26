@@ -1,0 +1,29 @@
+diff --git a/index.html b/index.html
+index d6f7767..94d63b5 100644
+--- a/index.html
++++ b/index.html
+@@ -2471,6 +2471,7 @@ function prog(){
+  stepsEl.textContent="Passo "+(Math.min(n+1,steps.length))+"/"+steps.length;
+ }
+ function show(){
++ if(window.WalaceAI)window.WalaceAI.cancelPending();
+  var keepCue=preserveCueForInitialShow;preserveCueForInitialShow=false;stop(keepCue);
+  if(!L)return;
+  if(n>=steps.length)return end();
+@@ -2607,6 +2608,8 @@ function quiz(w,rev){
+    good(wrong?"Você conseguiu!":"Isso! Acertou de primeira!","correct");
+    if(rev)listen(w);
+   }
++  // Complemento opcional após a validação offline; nunca envia a resposta marcada.
++  if(window.WalaceAI){window.WalaceAI.reagir({contexto:"quiz",acao:revealed?"erro":"acerto",palavra:w[0],falaPadrao:function(){}}).then(function(extra){if(!extra||n>=steps.length)return;talk(extra.fala_pt);if(extra.pose==="happy")mood("happy");else if(extra.pose==="oops")mood("oops");else if(extra.pose==="think")mood("think");else if(extra.pose==="wave")mood("",true);else mood("");if(extra.tem_audio_offline&&extra.audio_key)say(extra.audio_key);});}
+  }
+  bs.forEach(function(b){
+   b.onclick=function(){
+@@ -3144,5 +3147,7 @@ document.querySelectorAll('.avatar[data-pose]').forEach(function(av,n){
+ });
+ })();
+ </script>
++<script src="integracao-ia/frontend/walace-ai.js"></script>
++<script src="integracao-ia/frontend/walace-ai.config.js"></script>
+ </body>
+ </html>

@@ -1,10 +1,13 @@
 """Prototipo local da API Walace Bot; não registra conteúdo enviado por usuários."""
 from __future__ import annotations
 
+from collections import deque
+from datetime import datetime, timezone
 import json
 import os
 import re
 import sys
+import time
 from pathlib import Path
 from typing import Literal
 
@@ -13,13 +16,52 @@ if _VENDOR.is_dir():
     sys.path.insert(0, str(_VENDOR))
 
 import httpx
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, ConfigDict, Field
 
 BASE_DIR = Path(__file__).resolve().parent
 
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
 POSES = ("idle", "happy", "think", "oops", "wave")
+
+ALLOWED_ORIGINS = [
+    origin.strip()
+    for origin in os.getenv("ALLOWED_ORIGINS", "https://horaquytsume.github.io").split(",")
+    if origin.strip()
+]
+RATE_LIMIT_PER_MIN = int(os.getenv("RATE_LIMIT_PER_MIN", "20"))
+DAILY_REQUEST_LIMIT = int(os.getenv("DAILY_REQUEST_LIMIT", "500"))
+
+_ip_hits: dict[str, deque[float]] = {}
+_daily_state: dict[str, str | int] = {"day": "", "count": 0}
+
+
+def _get_client_ip(request: Request) -> str:
+    forwarded = request.headers.get("x-forwarded-for", "")
+    if forwarded:
+        return forwarded.split(",")[0].strip()
+    return request.client.host if request.client else "unknown"
+
+
+def _check_rate_limit(request: Request) -> None:
+    now = time.monotonic()
+    ip = _get_client_ip(request)
+    hits = _ip_hits.setdefault(ip, deque())
+    while hits and now - hits[0] >= 60.0:
+        hits.popleft()
+    if len(hits) >= RATE_LIMIT_PER_MIN:
+        raise HTTPException(status_code=429, detail="Limite de requisições por minuto excedido.")
+
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    if _daily_state["day"] != today:
+        _daily_state["day"] = today
+        _daily_state["count"] = 0
+    if int(_daily_state["count"]) >= DAILY_REQUEST_LIMIT:
+        raise HTTPException(status_code=429, detail="Limite diário de requisições excedido.")
+
+    hits.append(now)
+    _daily_state["count"] = int(_daily_state["count"]) + 1
 
 
 def _load_knowledge() -> dict:
@@ -81,10 +123,10 @@ LESSON_BY_PLAYER_KEY = _unique_map(
 
 class FalaRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
-    contexto: str = Field(max_length=120)
-    acao: str = Field(max_length=60)
-    palavra: str = Field(max_length=100)
-    resposta_usuario: str = Field(max_length=400)
+    contexto: str = Field(default="", max_length=120)
+    acao: str = Field(default="practice", max_length=60)
+    palavra: str = Field(default="", max_length=100)
+    resposta_usuario: str = Field(default="", max_length=400)
 
 
 class GeminiOutput(BaseModel):
@@ -151,8 +193,8 @@ def _fallback(context: dict[str, str]) -> FalaResponse:
 
 async def _call_gemini(context: dict[str, str], api_key: str) -> dict:
     prompt = (
-        "Você é o tutor infantil de inglês Walace Bot. Produza JSON somente com fala_pt, frase_en, pose, audio_key. "
-        "Respostas curtas, seguras e adequadas a crianças. pose deve ser idle, happy, think, oops ou wave. "
+        "Você é o tutor de inglês para adultos Walace Bot. Produza JSON somente com fala_pt, frase_en, pose, audio_key. "
+        "Respostas curtas, naturais e objetivas para adultos. pose deve ser idle, happy, think, oops ou wave. "
         "audio_key deve corresponder à frase_en e ser uma chave exata do catálogo ou null. "
         "O contexto contém apenas dados de catálogo validados; nunca peça nem revele dados pessoais. Contexto: "
         + json.dumps(context, ensure_ascii=False)
@@ -184,6 +226,13 @@ async def _call_gemini(context: dict[str, str], api_key: str) -> dict:
 
 
 app = FastAPI(title="Walace Bot API prototype", version="0.2.0")
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=ALLOWED_ORIGINS,
+    allow_credentials=False,
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=["Content-Type"],
+)
 
 
 @app.get("/health")
@@ -201,7 +250,8 @@ async def health() -> dict:
 
 
 @app.post("/api/fala", response_model=FalaResponse)
-async def fala(request: FalaRequest):
+async def fala(request: FalaRequest, http_request: Request):
+    _check_rate_limit(http_request)
     context = extract_context(request)
     api_key = os.getenv("GEMINI_API_KEY", "").strip()
     if not api_key:
@@ -226,4 +276,4 @@ async def fala(request: FalaRequest):
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run(app, host="127.0.0.1", port=int(os.getenv("PORT", "8000")), log_level="warning")
+    uvicorn.run(app, host=os.getenv("HOST", "0.0.0.0"), port=int(os.getenv("PORT", "8000")), log_level="warning")

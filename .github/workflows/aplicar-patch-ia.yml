@@ -1,0 +1,4 @@
+name: Aplicar patch IA
+on: { push: { branches: ["preparo/gemini-seguro-20261226"], paths: [".github/workflows/aplicar-patch-ia.yml"] } }
+permissions: { contents: write }
+jobs: { aplicar-patch: { runs-on: ubuntu-latest, steps: [{ uses: "actions/checkout@v4", with: { ref: "preparo/gemini-seguro-20261226" } }, { name: "Aplicar patch", run: "if ! grep -q 'walace-ai.config.js' index.html; then git apply integracao-ia/frontend/index-reconstrucao.patch && git config user.name 'github-actions[bot]' && git config user.email '41898282+github-actions[bot]@users.noreply.github.com' && git add index.html && git commit -m 'Aplica index-reconstrucao.patch no index.html' && git push origin HEAD:preparo/gemini-seguro-20261226; fi" }] } }

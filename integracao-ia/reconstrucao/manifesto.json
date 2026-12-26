@@ -1,0 +1,21 @@
+{
+  "sha256": "b77c5bd66c06717e6dffa7fee3018449e4fe12764abad55cf04c24c52c0432f3",
+  "partes": 14,
+  "arquivos": [
+    "integracao-ia/frontend/README.md",
+    "integracao-ia/frontend/adapter-sugestao.js",
+    "integracao-ia/frontend/walace-ai.js",
+    "integracao-ia/frontend/walace-ai.test.cjs",
+    "integracao-ia/frontend/walace-ai.config.js",
+    "integracao-ia/frontend/walace-ai.integration.test.cjs",
+    "integracao-ia/frontend/index-reconstrucao.patch",
+    "integracao-ia/cloudflare/.gitignore",
+    "integracao-ia/cloudflare/README.md",
+    "integracao-ia/cloudflare/package.json",
+    "integracao-ia/cloudflare/src/catalogue.json",
+    "integracao-ia/cloudflare/src/index.mjs",
+    "integracao-ia/cloudflare/test/worker.test.mjs",
+    "integracao-ia/cloudflare/wrangler.toml"
+  ],
+  "observacao": "Pacote temporário; contém código e patch do index. Não habilita ou publica o Worker."
+}
