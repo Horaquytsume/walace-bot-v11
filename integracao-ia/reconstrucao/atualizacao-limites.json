@@ -1,0 +1,14 @@
+{
+  "sha256": "0dd0e223490a765b34a9b71a546bacdcac5252c7677f690258d3c42b15a9b698",
+  "partes": 5,
+  "arquivos": [
+    "integracao-ia/cloudflare/src/index.mjs",
+    "integracao-ia/cloudflare/test/worker.test.mjs",
+    "integracao-ia/cloudflare/wrangler.toml",
+    "integracao-ia/cloudflare/README.md",
+    "integracao-ia/backend/README.md",
+    "integracao-ia/frontend/walace-ai.integration.test.cjs"
+  ],
+  "base": "manifesto.json",
+  "observacao": "Aplicar após pacote base; integração ainda desligada."
+}
