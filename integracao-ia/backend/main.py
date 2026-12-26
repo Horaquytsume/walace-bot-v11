@@ -17,14 +17,18 @@ from fastapi import FastAPI
 from pydantic import BaseModel, ConfigDict, Field
 
 BASE_DIR = Path(__file__).resolve().parent
-KNOWLEDGE_PATH = BASE_DIR / "conhecimento_walace.json"
+
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
 POSES = ("idle", "happy", "think", "oops", "wave")
 
 
 def _load_knowledge() -> dict:
-    with KNOWLEDGE_PATH.open("r", encoding="utf-8") as f:
-        data = json.load(f)
+    import base64, gzip
+    parts = sorted(BASE_DIR.glob("conhecimento.part*.txt"))
+    if not parts:
+        raise RuntimeError("Catálogo ausente")
+    raw = base64.b64decode("".join(p.read_text(encoding="ascii") for p in parts), validate=True)
+    data = json.loads(gzip.decompress(raw))
     for key in ("licoes", "cartelas", "audios_offline", "falas_fixas"):
         if not isinstance(data.get(key), list):
             raise RuntimeError(f"Catálogo inválido: {key}")
