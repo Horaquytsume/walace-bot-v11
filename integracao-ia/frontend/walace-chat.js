@@ -5,12 +5,116 @@
   window.__walaceChatLoaded = true;
 
   var MAX_TURNOS = 8;
+  var MAX_HIST_TEXT = 400;
   var TIMEOUT_MS = 35000;
   var historico = [];
   var falando = false;
   var ouvindo = false;
   var recognition = null;
   var pulsoTimer = null;
+  var falaToken = 0;
+  var falaTimer = null;
+  var vozesDisponiveis = [];
+
+  function atualizarVozes() {
+    try {
+      if (window.speechSynthesis && typeof window.speechSynthesis.getVoices === "function") {
+        vozesDisponiveis = window.speechSynthesis.getVoices() || [];
+      }
+    } catch (_) {
+      vozesDisponiveis = [];
+    }
+  }
+
+  atualizarVozes();
+  try {
+    if (window.speechSynthesis && typeof window.speechSynthesis.addEventListener === "function") {
+      window.speechSynthesis.addEventListener("voiceschanged", atualizarVozes);
+    } else if (window.speechSynthesis) {
+      window.speechSynthesis.onvoiceschanged = atualizarVozes;
+    }
+  } catch (_) {}
+
+  function lerConfigVoz() {
+    var fallback = { rate: 0.8, voice: true, vname: "" };
+    try {
+      var raw = window.localStorage.getItem("robi-cfg");
+      if (!raw) return fallback;
+      var parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== "object") return fallback;
+      var rate = Number(parsed.rate);
+      if (!isFinite(rate)) rate = fallback.rate;
+      if (rate < 0.5) rate = 0.5;
+      if (rate > 1.0) rate = 1.0;
+      var voice = parsed.voice === false ? false : true;
+      var vname = typeof parsed.vname === "string" ? parsed.vname : "";
+      return { rate: rate, voice: voice, vname: vname };
+    } catch (_) {
+      return fallback;
+    }
+  }
+
+  function voiceScore(v) {
+    var score = 0;
+    var lang = String((v && v.lang) || "");
+    var name = String((v && v.name) || "");
+    if (/^en[-_]US$/i.test(lang)) score += 20;
+    else if (/^en[-_]GB$/i.test(lang)) score += 12;
+    if (/natural|neural/i.test(name)) score += 60;
+    if (/enhanced|premium/i.test(name)) score += 45;
+    if (/google/i.test(name)) score += 30;
+    if (/andrew|brian|guy|christopher|daniel|davis|eric|alex|matthew|steffan/i.test(name)) score += 18;
+    if (/compact|espeak/i.test(name)) score -= 30;
+    return score;
+  }
+
+  function selecionarVoz(lang, vname) {
+    atualizarVozes();
+    var voices = vozesDisponiveis || [];
+    if (!voices.length) return null;
+
+    if (/^en/i.test(lang)) {
+      var enVoices = voices.filter(function (v) {
+        return v && /^en/i.test(String(v.lang || ""));
+      });
+      if (!enVoices.length) return null;
+      if (vname) {
+        for (var i = 0; i < enVoices.length; i++) {
+          if (enVoices[i].name === vname) return enVoices[i];
+        }
+      }
+      enVoices.sort(function (a, b) {
+        return voiceScore(b) - voiceScore(a);
+      });
+      return enVoices[0] || null;
+    }
+
+    if (/^pt/i.test(lang)) {
+      var scorePt = function (v) {
+        var s = 0;
+        var name = String((v && v.name) || "");
+        if (/natural|neural|google|enhanced|premium/i.test(name)) s += 30;
+        if (/compact|espeak/i.test(name)) s -= 30;
+        return s;
+      };
+      var ptBr = voices.filter(function (v) {
+        return v && /^pt[-_]BR$/i.test(String(v.lang || ""));
+      });
+      if (ptBr.length) {
+        ptBr.sort(function (a, b) { return scorePt(b) - scorePt(a); });
+        return ptBr[0];
+      }
+      var ptAny = voices.filter(function (v) {
+        return v && /^pt/i.test(String(v.lang || ""));
+      });
+      if (ptAny.length) {
+        ptAny.sort(function (a, b) { return scorePt(b) - scorePt(a); });
+        return ptAny[0];
+      }
+    }
+
+    return null;
+  }
 
   function obterEndpointChat() {
     try {
@@ -182,6 +286,11 @@
     }
 
     function pararFala() {
+      falaToken++;
+      if (falaTimer) {
+        clearTimeout(falaTimer);
+        falaTimer = null;
+      }
       try {
         if (window.speechSynthesis) window.speechSynthesis.cancel();
       } catch (_) {}
@@ -191,6 +300,8 @@
 
     function falarResposta(falaPt, fraseEn, pose) {
       pararFala();
+      var token = falaToken;
+      var cfg = lerConfigVoz();
 
       if (pose && typeof window.mood === "function") {
         try { window.mood(pose, true); } catch (_) {}
@@ -199,7 +310,19 @@
         try { window.talk(falaPt); } catch (_) {}
       }
 
-      if (!window.speechSynthesis) return;
+      if (cfg.voice === false) {
+        iniciarPulsoBoca();
+        statusEl.textContent = "Respondido (voz desativada)";
+        falaTimer = setTimeout(function () {
+          if (token !== falaToken) return;
+          pararPulsoBoca();
+          statusEl.textContent = ouvindo ? "Ouvindo..." : "Pronto para conversar";
+        }, 1200);
+        return;
+      }
+
+      var ss = window.speechSynthesis;
+      if (!ss) return;
 
       var fila = [];
       if (falaPt) fila.push({ texto: String(falaPt), lang: "pt-BR" });
@@ -208,6 +331,7 @@
 
       var idx = 0;
       function falarProximo() {
+        if (token !== falaToken) return;
         if (idx >= fila.length) {
           pararPulsoBoca();
           statusEl.textContent = "Pronto para conversar";
@@ -215,21 +339,45 @@
         }
         var item = fila[idx++];
         var utter = new SpeechSynthesisUtterance(item.texto);
-        utter.lang = item.lang;
+        var voz = selecionarVoz(item.lang, cfg.vname);
+        utter.lang = voz ? voz.lang : item.lang;
+        if (voz) utter.voice = voz;
+        utter.rate = cfg.rate;
+        utter.volume = 1;
+        utter.pitch = 1.02;
+
         utter.onstart = function () {
+          if (token !== falaToken) return;
           statusEl.textContent = item.lang === "en-US" ? "Falando (EN)..." : "Falando...";
           iniciarPulsoBoca();
         };
         utter.onboundary = function () {
+          if (token !== falaToken) return;
           mouth.classList.toggle("wc-pulse");
         };
         utter.onerror = function () {
+          if (token !== falaToken) return;
           falarProximo();
         };
         utter.onend = function () {
+          if (token !== falaToken) return;
           falarProximo();
         };
-        window.speechSynthesis.speak(utter);
+
+        try {
+          ss.cancel();
+          if (ss.paused) ss.resume();
+        } catch (_) {}
+
+        falaTimer = setTimeout(function () {
+          if (token !== falaToken) return;
+          try {
+            ss.resume();
+            ss.speak(utter);
+          } catch (_) {
+            falarProximo();
+          }
+        }, 50);
       }
 
       falarProximo();
@@ -251,11 +399,13 @@
       msgs.scrollTop = msgs.scrollHeight;
     }
 
-    function registrarHistorico(role, content) {
-      historico.push({ role: role, content: String(content || "") });
-      var maxMsgs = MAX_TURNOS * 2;
-      if (historico.length > maxMsgs) {
-        historico = historico.slice(historico.length - maxMsgs);
+    function registrarHistorico(role, text) {
+      var r = role === "user" ? "user" : "bot";
+      var t = String(text || "").trim().slice(0, MAX_HIST_TEXT);
+      if (!t) return;
+      historico.push({ role: r, text: t });
+      if (historico.length > MAX_TURNOS) {
+        historico = historico.slice(historico.length - MAX_TURNOS);
       }
     }
 
@@ -270,7 +420,14 @@
       }
 
       adicionarMensagem("user", msg);
-      var historicoEnvio = historico.slice(-MAX_TURNOS * 2);
+      var historicoEnvio = historico.slice(-MAX_TURNOS).map(function (item) {
+        return {
+          role: item.role === "user" ? "user" : "bot",
+          text: String(item.text || "").trim().slice(0, MAX_HIST_TEXT)
+        };
+      }).filter(function (item) {
+        return item.text.length > 0;
+      });
       registrarHistorico("user", msg);
 
       input.value = "";
@@ -297,7 +454,7 @@
           var fraseEn = (data && data.frase_en) ? String(data.frase_en) : "";
           var pose = (data && data.pose) ? String(data.pose) : "";
           adicionarMensagem("bot", falaPt, fraseEn);
-          registrarHistorico("assistant", fraseEn ? falaPt + " " + fraseEn : falaPt);
+          registrarHistorico("bot", fraseEn ? falaPt + " " + fraseEn : falaPt);
           falarResposta(falaPt, fraseEn, pose);
         })
         .catch(function (err) {
