@@ -1,0 +1,9 @@
+WALACE BOT — PREPARAÇÃO DA INTEGRAÇÃO COM IA
+
+Protótipo independente, NÃO integrado ao site, NÃO publicado no site e NÃO pronto para produção. A base foi extraída do site público: 39 lições, 12 cartelas, 598 fichas e 406 chaves de áudio; não inclui arquivos de áudio. Nada foi cobrado ou enviado ao Gemini. O protótipo vem sem chave e sem endpoint ativo.
+
+Conteúdo: backend/ traz API FastAPI, base e testes locais; frontend/ traz módulo e sugestão de encaixe, ainda não aplicada ao index.html. Os testes simulam o provedor; não substituem teste real no navegador ou celular.
+
+ANTES DE PUBLICAR: implementar autenticação apropriada, proteção contra abuso e limites de gasto no servidor, regras de conteúdo adequadas para crianças e privacidade, configuração restrita de CORS e deploy, conectar o frontend ao site preservando o fluxo offline, e testar integração, áudio e celular. CORS sozinho não é autenticação. Nunca coloque chave no HTML, no navegador ou neste pacote. Custos do Railway e do provedor precisam ser verificados e autorizados antes da ativação. O Dockerfile é apenas um rascunho de teste local, não pronto para Railway público.
+
+Leia também os arquivos README.md de backend e frontend.
