@@ -145,6 +145,31 @@ class FalaResponse(BaseModel):
     tem_audio_offline: bool
 
 
+class ChatTurn(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    role: Literal["user", "bot"]
+    text: str = Field(min_length=1, max_length=400)
+
+
+class ChatRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    mensagem: str = Field(min_length=1, max_length=500)
+    historico: list[ChatTurn] = Field(default_factory=list, max_length=8)
+
+
+class ChatResponse(BaseModel):
+    fala_pt: str
+    frase_en: str = ""
+    pose: Literal["idle", "happy", "think", "oops", "wave"] = "happy"
+
+
+class GeminiChatOutput(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    fala_pt: str = Field(min_length=1, max_length=260)
+    frase_en: str = Field(default="", max_length=240)
+    pose: Literal["idle", "happy", "think", "oops", "wave"] = "happy"
+
+
 def extract_context(request: FalaRequest) -> dict[str, str]:
     """Somente catálogo validado e enums curtos; resposta livre desconhecida é descartada."""
     context_label = LESSON_BY_PLAYER_KEY.get(normalize_player(request.contexto), "")
@@ -191,6 +216,14 @@ def _fallback(context: dict[str, str]) -> FalaResponse:
     )
 
 
+def _chat_fallback() -> ChatResponse:
+    return ChatResponse(
+        fala_pt="Estou sem conexão com a inteligência agora, mas podemos continuar praticando por aqui!",
+        frase_en="Let's keep practicing!",
+        pose="oops",
+    )
+
+
 async def _call_gemini(context: dict[str, str], api_key: str) -> dict:
     prompt = (
         "Você é o tutor de inglês para adultos Walace Bot. Produza JSON somente com fala_pt, frase_en, pose, audio_key. "
@@ -213,6 +246,49 @@ async def _call_gemini(context: dict[str, str], api_key: str) -> dict:
                     "audio_key": {"type": "STRING", "nullable": True},
                 },
                 "required": ["fala_pt", "frase_en", "pose", "audio_key"],
+            },
+        },
+    }
+    timeout = httpx.Timeout(8.0, connect=3.0)
+    async with httpx.AsyncClient(timeout=timeout) as client:
+        response = await client.post(url, headers={"x-goog-api-key": api_key}, json=payload)
+        response.raise_for_status()
+        body = response.json()
+    text = body["candidates"][0]["content"]["parts"][0]["text"]
+    return json.loads(text)
+
+
+async def _call_gemini_chat(mensagem: str, historico: list[ChatTurn], api_key: str) -> dict:
+    history_items = [
+        {"role": turn.role, "text": turn.text}
+        for turn in historico[-8:]
+    ]
+    prompt = (
+        "Você é o robô Walace Bot, um assistente amigável para conversa direta livre e ajuda com inglês. "
+        "Produza JSON somente com fala_pt, frase_en e pose. "
+        "fala_pt deve ser uma resposta natural, amigável e concisa em português, com até 260 caracteres, "
+        "pronta para ser falada em voz alta pelo robô Walace Bot, ajudando o usuário com inglês ou conversando normalmente. "
+        "frase_en é opcional: inclua um exemplo curto em inglês quando fizer sentido ou retorne string vazia. "
+        "pose deve ser idle, happy, think, oops ou wave. "
+        "Nunca peça nem revele dados pessoais. "
+        "Histórico recente: "
+        + json.dumps(history_items, ensure_ascii=False)
+        + "\nMensagem atual do usuário: "
+        + json.dumps(mensagem, ensure_ascii=False)
+    )
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODEL}:generateContent"
+    payload = {
+        "contents": [{"parts": [{"text": prompt}]}],
+        "generationConfig": {
+            "responseMimeType": "application/json",
+            "responseSchema": {
+                "type": "OBJECT",
+                "properties": {
+                    "fala_pt": {"type": "STRING"},
+                    "frase_en": {"type": "STRING"},
+                    "pose": {"type": "STRING", "enum": list(POSES)},
+                },
+                "required": ["fala_pt", "frase_en", "pose"],
             },
         },
     }
@@ -272,6 +348,24 @@ async def fala(request: FalaRequest, http_request: Request):
         )
     except Exception:
         return _fallback(context)
+
+
+@app.post("/api/chat", response_model=ChatResponse)
+async def chat(request: ChatRequest, http_request: Request):
+    _check_rate_limit(http_request)
+    api_key = os.getenv("GEMINI_API_KEY", "").strip()
+    if not api_key:
+        return _chat_fallback()
+    try:
+        raw = await _call_gemini_chat(request.mensagem, request.historico, api_key)
+        result = GeminiChatOutput.model_validate(raw)
+        return ChatResponse(
+            fala_pt=result.fala_pt,
+            frase_en=result.frase_en,
+            pose=result.pose,
+        )
+    except Exception:
+        return _chat_fallback()
 
 
 if __name__ == "__main__":
