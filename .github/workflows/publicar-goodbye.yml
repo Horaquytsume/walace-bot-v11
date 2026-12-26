@@ -1,0 +1,142 @@
+name: Publicar imagem Goodbye
+'on':
+  push:
+    branches:
+    - imagem-goodbye-20261225
+    paths:
+    - .github/workflows/publicar-goodbye.yml
+permissions:
+  contents: write
+  pages: write
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        fetch-depth: 1
+    - name: Testar e atualizar as duas versões com segurança
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      run: 'set -euo pipefail
+
+        [ "$(git rev-parse HEAD)" = "$GITHUB_SHA" ]
+
+        python3 - <<''PY''
+
+        from pathlib import Path
+
+        import hashlib
+
+        p=sorted(Path(''tmp-goodbye'').glob(''parte*.txt''))
+
+        assert [x.name for x in p] == [f''parte{i:02d}.txt'' for i in range(16)]
+
+        s=b''''.join(x.read_bytes() for x in p)
+
+        assert hashlib.sha256(s).hexdigest()==''18dee866b1dcdba8872a33ff5fc086dd2af89537979fffc0be11856c124efc76''
+
+        Path(''/tmp/goodbye-src'').write_bytes(s)
+
+        PY
+
+        gh api "repos/$GITHUB_REPOSITORY/pages" > /tmp/pages.json
+
+        python3 - <<''PY''
+
+        import json
+
+        p=json.load(open(''/tmp/pages.json''));assert p.get(''source'',{}).get(''branch'')==''gh-pages'';assert p.get(''build_type'')==''legacy''
+
+        PY
+
+        git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main +refs/heads/gh-pages:refs/remotes/origin/gh-pages
+
+        [ "$(git rev-parse refs/remotes/origin/main)" = ''9b255357c5bda5ba197ec3e5bde19aa8c71817ab'' ]
+
+        [ "$(git rev-parse refs/remotes/origin/gh-pages)" = ''2dabc60b18b0a44c1d6c341af8216814d848ac97'' ]
+
+        git config user.name ''github-actions[bot]''
+
+        git config user.email ''41898282+github-actions[bot]@users.noreply.github.com''
+
+        cat > /tmp/apply_goodbye.py <<''PY''
+
+        from pathlib import Path
+
+        import hashlib
+
+        p=Path(''index.html''); old=p.read_bytes()
+
+        assert hashlib.sha256(old).hexdigest()==''0f012b8895b6dc05a98ab956cf40b3344731b4426467d83e67f059833ba5748f''
+
+        needle=b"(w[0]===''Hello''?"
+
+        assert old.count(needle)==1
+
+        src=b''data:image/webp;base64,''+Path(''/tmp/goodbye-src'').read_bytes()
+
+        replace=b"(w[0]===''Goodbye''?''<img src=\""+src+b"\" alt=\"\" style=\"width:min(78vw,260px);height:auto;max-height:280px;object-fit:contain;border-radius:18px\">'':w[0]===''Hello''?"
+
+        new=old.replace(needle,replace,1)
+
+        assert hashlib.sha256(new).hexdigest()==''24748d0084661c7a38b49e012bcba50d749e131edd895e966eba3ee933404a05''
+
+        p.write_bytes(new)
+
+        PY
+
+        # Prepare and test before modifying either published branch.
+
+        git checkout --detach refs/remotes/origin/main
+
+        python3 /tmp/apply_goodbye.py
+
+        npm install --prefix /tmp/wbtest --no-save playwright-core
+
+        python3 -m http.server 18112 --bind 127.0.0.1 >/tmp/http.log 2>&1 &
+
+        SERVER=$!
+
+        trap ''kill "$SERVER" 2>/dev/null || true'' EXIT
+
+        cat > /tmp/wbtest/test.cjs <<''JS''
+
+        const { chromium }=require(''playwright-core'');
+
+        (async()=>{const b=await chromium.launch({executablePath:''/usr/bin/google-chrome'',headless:true,args:[''--no-sandbox'']});const p=await b.newPage({viewport:{width:390,height:844}});try{await p.goto(''http://127.0.0.1:18112/'',{waitUntil:''domcontentloaded''});await p.getByRole(''button'',{name:''Cumprimentos Iniciante Cumprimente, agradeça e se despeça em situações comuns.''}).click();if((await p.locator(''.w'').first().innerText()).trim()!==''Hello'')throw Error(''Hello ausente'');if(await p.locator(''.big-e img'').count()!==1)throw Error(''imagem Hello ausente'');await p.getByRole(''button'',{name:''Próxima''}).click();if((await p.locator(''.w'').first().innerText()).trim()!==''Goodbye'')throw Error(''Goodbye ausente'');await p.locator(''.big-e img'').evaluate(img=>img.decode());if(!await p.locator(''.big-e img'').evaluate(img=>img.naturalWidth>0))throw Error(''imagem Goodbye não carregou'');await p.getByRole(''button'',{name:''Próxima''}).click();if((await p.locator(''.w'').first().innerText()).trim()!==''Good morning'')throw Error(''próxima palavra ausente'');await p.getByRole(''button'',{name:''Voltar'',exact:false}).first().click();if(!await p.getByRole(''button'',{name:''Cumprimentos Iniciante Cumprimente, agradeça e se despeça em situações comuns.''}).isVisible())throw Error(''voltar falhou'');console.log(''Hello, Goodbye, imagem, próxima e voltar: OK'')}finally{await b.close()}})().catch(e=>{console.error(e);process.exit(1)});
+
+        JS
+
+        node /tmp/wbtest/test.cjs
+
+        git add index.html
+
+        [ "$(git diff --cached --name-only)" = ''index.html'' ]
+
+        git commit -m ''Adiciona imagem Goodbye em Cumprimentos''
+
+        MAIN_NEW="$(git rev-parse HEAD)"
+
+        git checkout --detach refs/remotes/origin/gh-pages
+
+        python3 /tmp/apply_goodbye.py
+
+        git add index.html
+
+        [ "$(git diff --cached --name-only)" = ''index.html'' ]
+
+        git commit -m ''Adiciona imagem Goodbye em Cumprimentos''
+
+        PAGES_NEW="$(git rev-parse HEAD)"
+
+        git push --atomic origin "$MAIN_NEW:refs/heads/main" "$PAGES_NEW:refs/heads/gh-pages"
+
+        printf ''main=%s pages=%s\n'' "$MAIN_NEW" "$PAGES_NEW"
+
+        gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds" >/tmp/build.json
+
+        echo ''Publicação solicitada''
+
+        '
